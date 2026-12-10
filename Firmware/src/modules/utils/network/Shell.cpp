@@ -2,6 +2,7 @@
 #include "OutputStream.h"
 #include "RingBuffer.h"
 #include "MessageQueue.h"
+#include "BootLog.h"
 #include "Consoles.h"
 
 #include "FreeRTOS.h"
@@ -13,6 +14,7 @@
 #include "FreeRTOS_Sockets.h"
 
 #include <set>
+#include <string.h>
 #include <vector>
 
 #define MAX_SERV 3
@@ -220,6 +222,17 @@ static void shell_thread(void *arg)
                     static const char msg[] = "Welcome to the Smoothie Shell\n";
                     configASSERT((unsigned long)FreeRTOS_maywrite(p_shell->socket) >= sizeof(msg));
                     FreeRTOS_send(p_shell->socket, msg, sizeof(msg), 0);
+
+                    // show any errors or warnings from startup, as they were only printed on the uart.
+                    // they are limited to about 1KB so they fit in the send buffer of a new connection
+                    const char *problems = boot_log_problems();
+                    if(problems != nullptr) {
+                        size_t len = strlen(problems);
+                        BaseType_t space = FreeRTOS_maywrite(p_shell->socket);
+                        if(space > 0 && (size_t)space >= len) {
+                            FreeRTOS_send(p_shell->socket, problems, len, 0);
+                        }
+                    }
                 }
 
             } else {

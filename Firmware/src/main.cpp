@@ -2,6 +2,7 @@
 
 #include "Adc.h"
 #include "Adc3.h"
+#include "BootLog.h"
 #include "CommandShell.h"
 #include "ConfigReader.h"
 #include "Consoles.h"
@@ -556,7 +557,7 @@ static void smoothie_startup(void *)
 
     extern bool config_error_detected;
     if(config_error_detected) {
-        config_error_msg = "There was an error detected in the config.ini\nPlease check the uart log\n";
+        config_error_msg = "There was an error detected in the config.ini\nPlease check the log with: cat " BOOT_LOG_FILE "\n";
         printf(config_error_msg.c_str());
     }
 
@@ -611,6 +612,9 @@ static void smoothie_startup(void *)
         printf("INFO: flash on boot is disabled\n");
     }
 
+    // save the boot log, this must be done before the command handler runs as commands can use the sdcard
+    boot_log_finish();
+
     // run the command handler in this thread
     // it is in Consoles.cpp
     command_handler();
@@ -640,6 +644,9 @@ int main(int argc, char *argv[])
     benchmark_timer_init();
 
     setup_xprintf();
+
+    // from here on everything printed is also kept for the boot log
+    boot_log_start();
 
     if(setup_uart() < 0) {
         printf("FATAL: UART setup failed\n");

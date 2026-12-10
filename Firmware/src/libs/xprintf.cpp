@@ -13,10 +13,22 @@ static QueueHandle_t xPrintMutex;
 
 bool config_error_detected= false;
 
+// optional extra destination for everything printf outputs, used for the boot log
+static void (*capture_fnc)(char)= nullptr;
+
 extern "C" {
 void setup_xprintf()
 {
     xPrintMutex= xSemaphoreCreateMutex();
+}
+
+// set or clear (with nullptr) a function that also receives every character printf outputs.
+// It is changed while holding the print mutex, so once this returns the old function is no longer called.
+void set_printf_capture(void (*fnc)(char))
+{
+    xSemaphoreTake(xPrintMutex, portMAX_DELAY);
+    capture_fnc= fnc;
+    xSemaphoreGive(xPrintMutex);
 }
 
 size_t write_uart(const char * buf, size_t length);
@@ -24,6 +36,7 @@ size_t write_uart(const char * buf, size_t length);
 static void my_outchar(void *, char c)
 {
     write_uart(&c, 1);
+    if(capture_fnc != nullptr) capture_fnc(c);
     //putchar(c);
 }
 

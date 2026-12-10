@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "benchmark_timer.h"
+#include "BootLog.h"
 #include "CommandShell.h"
 #include "ConfigReader.h"
 #include "Consoles.h"
@@ -415,6 +416,12 @@ static void usb_comms(void *param)
         if(get_config_error_msg() != nullptr) {
             // if there was a serious config error we print it out here
             os->printf("\n%s\n", get_config_error_msg());
+        }
+
+        // show any errors or warnings from startup, as they were only printed on the uart
+        const char *problems = boot_log_problems();
+        if(problems != nullptr) {
+            os->puts(problems);
         }
 
         os->printf("Welcome to Smoothie\nok\n");
