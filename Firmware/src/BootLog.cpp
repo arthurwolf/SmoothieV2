@@ -1,6 +1,8 @@
 #include "BootLog.h"
 
 #include "ff.h"
+#include "FreeRTOS.h"
+#include "task.h"
 
 #include <atomic>
 #include <cctype>
@@ -30,9 +32,20 @@ static bool log_truncated = false;
 static std::string problems;
 static std::atomic_bool problems_ready(false);
 
+// Only keep what main() and the startup thread (which becomes the command thread) print, that is where
+// the config is read. The console and network threads start near the end of startup, what they print
+// depends on timing (connections, DHCP), and would make the log differ from one boot to the next.
+static bool printed_by_startup()
+{
+    if(xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED) return true;
+    return strcmp(pcTaskGetName(NULL), "CommandThread") == 0;
+}
+
 // called by printf for every character it outputs, with the print mutex held, so there is only one writer
 static void capture_char(char c)
 {
+    if(!printed_by_startup()) return;
+
     // keep room to add the truncated note at the end
     if(log_length < BOOT_LOG_BUFFER_SIZE - sizeof(truncated_note)) {
         log_buffer[log_length++] = c;
