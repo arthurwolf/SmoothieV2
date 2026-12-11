@@ -38,7 +38,8 @@ static std::atomic_bool problems_ready(false);
 static bool printed_by_startup()
 {
     if(xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED) return true;
-    return strcmp(pcTaskGetName(NULL), "CommandThread") == 0;
+    // FreeRTOS truncates thread names to configMAX_TASK_NAME_LEN - 1 characters
+    return strncmp(pcTaskGetName(NULL), "CommandThread", configMAX_TASK_NAME_LEN - 1) == 0;
 }
 
 // called by printf for every character it outputs, with the print mutex held, so there is only one writer
